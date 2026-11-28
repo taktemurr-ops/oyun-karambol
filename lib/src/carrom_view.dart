@@ -152,6 +152,10 @@ class CarromDuelView extends StatefulWidget {
   final CarromLevel level;
   const CarromDuelView({super.key, required this.ctx, required this.level});
 
+  /// Testler: bu cihazın oyuncusunu da yapay zekâ oynar (çok istemcili maç testi).
+  @visibleForTesting
+  static bool autopilot = false;
+
   @override
   State<CarromDuelView> createState() => _CarromDuelViewState();
 }
@@ -185,6 +189,24 @@ class _CarromDuelViewState extends State<CarromDuelView> with SingleTickerProvid
   int _flashTicks = 0;
 
   bool get _flip => me == 1;
+
+  // Atış saati (çevrimiçi, insan rakibe karşı): süre dolunca bu cihazın
+  // oyuncusu adına otomatik atış yapılır; masa ilgilenmeyen oyuncuyu beklemez.
+  static const shotSeconds = 30;
+  int _clockMs = 0, _turnKey = -1, _turnAt = 0, _shotNo = 0;
+  bool get _timed => link != null && _remoteOpp;
+  int get _timeLeft => shotSeconds * 1000 - (_clockMs - _turnAt);
+
+  void _autoShot() {
+    if (!mounted || _done || _animating || match.turn != me) return;
+    final shot = carromMatchBot(men, match, me, widget.level.difficulty, _botRng);
+    final sx = placeStriker(men, shot.$1, me);
+    final v = carromVelocity(shot.$2, shot.$3);
+    _press = null;
+    _placing = false;
+    _shots++;
+    _start(me, sx, v.$1, v.$2);
+  }
   String get lang => widget.ctx.lang;
 
   @override
@@ -233,8 +255,9 @@ class _CarromDuelViewState extends State<CarromDuelView> with SingleTickerProvid
     _flashTicks = 70;
   }
 
-  void _onFrame(Duration _) {
+  void _onFrame(Duration t) {
     if (!mounted) return;
+    _clockMs = t.inMilliseconds;
     if (_flashTicks > 0) _flashTicks--;
     if (_animating) {
       _steps++;
@@ -252,6 +275,23 @@ class _CarromDuelViewState extends State<CarromDuelView> with SingleTickerProvid
     if (_flashTicks > 0) setState(() {});
     if (_done) return;
     if (match.winner >= 0) return _finish();
+    // Her atış bitince (sıra kimde olursa olsun) saat yeniden başlar.
+    if (_shotNo != _turnKey) {
+      _turnKey = _shotNo;
+      _turnAt = _clockMs;
+    }
+    if (match.turn == me) {
+      if (_timed && _timeLeft <= 0) {
+        _autoShot();
+      } else if (CarromDuelView.autopilot && link != null && !_botBusy) {
+        _botBusy = true;
+        Future.delayed(const Duration(milliseconds: 800), () {
+          _botBusy = false;
+          _autoShot();
+        });
+      }
+      if (_timed && _clockMs % 500 < 20) setState(() {});
+    }
     if (match.turn == opp) {
       if (_queue.isNotEmpty && _remoteOpp) {
         final s = CarromShotMsg.decode(_queue.removeAt(0));
@@ -294,6 +334,7 @@ class _CarromDuelViewState extends State<CarromDuelView> with SingleTickerProvid
 
   void _shotDone() {
     _animating = false;
+    _shotNo++;
     for (final m in men) {
       m
         ..vx = 0
@@ -414,7 +455,8 @@ class _CarromDuelViewState extends State<CarromDuelView> with SingleTickerProvid
         Flexible(child: _chip('${Strings.pick(_tYou, lang)} ${9 - match.onBoard(men, me)}/9', myTurn, me)),
         Expanded(
           child: Text(
-            Strings.pick(myTurn ? _tYourTurn : _tRivalTurn, lang),
+            '${Strings.pick(myTurn ? _tYourTurn : _tRivalTurn, lang)}'
+            '${myTurn && _timed && !_animating ? '  ⏱ ${(_timeLeft / 1000).ceil().clamp(0, shotSeconds)}' : ''}',
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
