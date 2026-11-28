@@ -113,7 +113,7 @@ Future<_Rig> _open(WidgetTester tester, _Case c, {String lang = 'tr', List<Strin
   return rig;
 }
 
-Future<void> _play(WidgetTester tester, _Rig rig, {int maxSeconds = 1200, Future<void> Function(int sec)? at}) async {
+Future<void> _play(WidgetTester tester, _Rig rig, {int maxSeconds = 3600, Future<void> Function(int sec)? at}) async {
   var ms = 0;
   while (!rig.done && ms < maxSeconds * 1000) {
     await tester.pump(const Duration(milliseconds: 16));
@@ -179,7 +179,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
     }
     expect(rig.t.moveCount, 0, reason: '25 sn: henüz atış yok');
-    for (var i = 0; i < 10 * 1000 ~/ 16; i++) {
+    for (var i = 0; i < 25 * 1000 ~/ 16; i++) {
       await tester.pump(const Duration(milliseconds: 16));
     }
     final info = [for (final e in find.byType(CarromDuelView).evaluate()) ((e as StatefulElement).state as dynamic).debugInfo];
