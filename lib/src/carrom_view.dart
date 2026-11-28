@@ -197,6 +197,11 @@ class _CarromDuelViewState extends State<CarromDuelView> with SingleTickerProvid
   bool get _timed => link != null && _remoteOpp;
   int get _timeLeft => shotSeconds * 1000 - (_clockMs - _turnAt);
 
+  /// Test teşhisi.
+  @visibleForTesting
+  String get debugInfo =>
+      'turn=${match.turn} me=$me timed=$_timed left=$_timeLeft clock=$_clockMs anim=$_animating done=$_done winner=${match.winner}';
+
   void _autoShot() {
     if (!mounted || _done || _animating || match.turn != me) return;
     final shot = carromMatchBot(men, match, me, widget.level.difficulty, _botRng);

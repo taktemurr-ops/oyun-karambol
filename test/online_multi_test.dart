@@ -181,7 +181,8 @@ void main() {
     for (var i = 0; i < 20 * 10; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
-    expect(rig.t.moveCount, greaterThanOrEqualTo(1), reason: 'süre doldu, otomatik atış');
+    final info = [for (final e in find.byType(CarromDuelView).evaluate()) ((e as StatefulElement).state as dynamic).debugInfo];
+    expect(rig.t.moveCount, greaterThanOrEqualTo(1), reason: 'süre doldu, otomatik atış: $info');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));
   });
